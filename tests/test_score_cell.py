@@ -1,4 +1,5 @@
 from bs4 import BeautifulSoup
+
 from competition_suite_parser.parser import parse_score_cell
 
 

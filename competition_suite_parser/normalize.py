@@ -24,6 +24,7 @@ _CAPTION_MAP = {
     "music": "music",
     "visual": "visual",
     "artistry": "artistry",
+    "musicianship": "musicianship",
     "m": "musicianship",
     "a": "artistry",
     "sub total": "subtotal",

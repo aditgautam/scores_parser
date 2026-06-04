@@ -1,12 +1,10 @@
 """Tests against extracted sample blocks in data/samples/."""
-import json
 from pathlib import Path
 
 import pytest
 from bs4 import BeautifulSoup
 
 from competition_suite_parser.parser import parse_recap_table
-from competition_suite_parser.normalize import parse_date, slugify
 
 SAMPLES = Path(__file__).parent.parent / "data" / "samples"
 
@@ -18,6 +16,27 @@ def load_sample(filename: str):
 def get_outer_table(html: str):
     soup = BeautifulSoup(html, "lxml")
     return soup.find("table", style=lambda s: s and "border-bottom" in s)
+
+
+def test_parse_block_without_explicit_tbody():
+    html = load_sample("psj_regular_block.html").replace("<tbody>", "").replace("</tbody>", "")
+    outer = get_outer_table(html)
+    competition = {
+        "name": "Arcadia HS",
+        "slug": "arcadia_hs",
+        "location": "Arcadia, CA",
+    }
+
+    performances = parse_recap_table(
+        outer,
+        competition=competition,
+        performance_date="2026-01-31",
+        source_file="psj_regular_block.html",
+        table_index=0,
+    )
+
+    assert len(performances) == 1
+    assert performances[0]["ensemble_name"] == "Dorothy McElhinney MS"
 
 
 # ---------------------------------------------------------------------------
@@ -149,7 +168,11 @@ class TestPSARound1:
 
     def test_effect_music_ovr_score(self):
         scores = self.perfs[0]["scores"]
-        em_ovr = next(s for s in scores if s["caption"] == "effect_music" and s["subcaption"] == "overall")
+        em_ovr = next(
+            s
+            for s in scores
+            if s["caption"] == "effect_music" and s["subcaption"] == "overall"
+        )
         assert em_ovr["score"] == 88.0
         assert em_ovr["rank"] == 4
         assert em_ovr["judge"] == "C. Walker"

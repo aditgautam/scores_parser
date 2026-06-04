@@ -1,4 +1,5 @@
 import hashlib
+import sys
 from typing import Any
 
 import bs4
@@ -17,7 +18,7 @@ from .normalize import (
 
 def _dbg(debug: bool, msg: str) -> None:
     if debug:
-        print(msg)
+        print(msg, file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------
@@ -52,7 +53,12 @@ def parse_score_cell(td: Tag, debug: bool = False) -> dict | None:
 # Header expansion
 # ---------------------------------------------------------------------------
 
-def _expand_headers(header_rows: list[Tag], context: dict, n_identity: int = 2, debug: bool = False) -> list[dict]:
+def _expand_headers(
+    header_rows: list[Tag],
+    context: dict,
+    n_identity: int = 2,
+    debug: bool = False,
+) -> list[dict]:
     """
     Expand 3 header rows with rowspan/colspan into a flat list of column dicts.
     Each column: {index, caption, caption_raw, subcaption, subcaption_raw, role, judge, judge_slot}
@@ -148,7 +154,13 @@ def _expand_headers(header_rows: list[Tag], context: dict, n_identity: int = 2, 
 
     # collect subtotal/penalty/total positions from row 0 (they have rowspan=3)
     # We'll identify them by caption text matching known summary captions
-    summary_captions = {"subtotal", "sub total", "timing & penalties", "timing and penalties", "total"}
+    summary_captions = {
+        "subtotal",
+        "sub total",
+        "timing & penalties",
+        "timing and penalties",
+        "total",
+    }
 
     for c in range(width):
         caption_raw = grid[0][c] or ""
@@ -195,7 +207,10 @@ def _expand_headers(header_rows: list[Tag], context: dict, n_identity: int = 2, 
             raise
 
         try:
-            subcaption = normalize_subcaption(subcap_raw, {**context, "column_index": c, "caption_raw": caption_raw})
+            subcaption = normalize_subcaption(
+                subcap_raw,
+                {**context, "column_index": c, "caption_raw": caption_raw},
+            )
         except ParserError:
             raise
 
@@ -223,101 +238,6 @@ def _expand_headers(header_rows: list[Tag], context: dict, n_identity: int = 2, 
 
     _dbg(debug, f"[headers] score_columns={len(columns)}")
     return columns
-
-
-# ---------------------------------------------------------------------------
-# Performance row
-# ---------------------------------------------------------------------------
-
-def _parse_perf_row(
-    tr: Tag,
-    columns: list[dict],
-    section_ctx: dict,
-    row_idx: int,
-    debug: bool = False,
-) -> dict:
-    cells = tr.find_all(["td", "th"], recursive=False)
-    if len(cells) < 2:
-        raise ParserError("ROW_TOO_SHORT", f"Row {row_idx} has fewer than 2 cells", section_ctx)
-
-    ensemble_name = cells[0].get_text(strip=True)
-    ensemble_location = cells[1].get_text(strip=True)
-    score_cells = cells[2:]
-
-    _dbg(debug, f"[row] ensemble='{ensemble_name}' score_cells={len(score_cells)} expected_cols={len(columns)}")
-
-    if len(score_cells) != len(columns):
-        raise ParserError(
-            "COLUMN_COUNT_MISMATCH",
-            f"Row {row_idx} ('{ensemble_name}'): expected {len(columns)} score cells, got {len(score_cells)}",
-            {**section_ctx, "row_index": row_idx},
-        )
-
-    scores = []
-    subtotal = None
-    penalty = None
-    total = None
-
-    # Also need subtotal/penalty/total from the raw cells — they appear at positions
-    # corresponding to the summary columns we skipped in header expansion.
-    # We need to find them by examining ALL cells (not just score column cells).
-    # But the outer table has identity cols + score cols + summary cols mixed.
-    # Easiest: re-read all cells and check by position.
-    # The columns list maps score_col_idx -> grid_col.  Summary cols were those
-    # with caption in summary_captions. We need to find the subtotal/penalty/total
-    # cell indices in the actual td list (cells[2:] maps to grid cols after identity).
-
-    summary_captions_set = {"subtotal", "sub total", "timing & penalties", "timing and penalties", "total"}
-
-    # rebuild the mapping: for each score_cell index, what's its column def?
-    for i, col_def in enumerate(columns):
-        td = score_cells[i]
-        parsed = parse_score_cell(td, debug=debug)
-        if parsed is None:
-            continue
-
-        entry: dict[str, Any] = {
-            "caption": col_def["caption"],
-            "subcaption": col_def["subcaption"],
-            "role": col_def["role"],
-            "score": parsed["score"],
-            "rank": parsed["rank"],
-            "judge": col_def["judge"],
-            "judge_slot": col_def["judge_slot"],
-        }
-        if debug and "debug" in parsed:
-            entry["debug"] = parsed["debug"]
-
-        scores.append(entry)
-
-    # Now extract subtotal/penalty/total from the remaining cells.
-    # The full row has: 2 identity + N score_cols + summary_cols.
-    # We know score_cells = cells[2:] and len(score_cells) == len(columns).
-    # So summary cells are NOT in score_cells — they must be included too.
-    # Wait — let me re-check: the outer table row has all tds including summary.
-    # cells = tr.find_all(recursive=False) = [name, location, ...all score+summary tds]
-    # score_cells = cells[2:] and we've asserted len == len(columns).
-    # This means columns already excludes subtotal/penalty/total.
-    # But the actual HTML has those cells too — so something is wrong with assertion.
-    # Let me count: columns = score cols only (not summary). cells[2:] includes everything.
-    # Re-check: if assertion passed (len(score_cells) == len(columns)) then summary
-    # cells must somehow be in score_cells but mapped to no column... No.
-    # Actually the header expansion skips summary captions, so columns has fewer entries
-    # than actual score cells. This will fail the assertion.
-    # We need a different approach: match score_cells by grid position.
-
-    # This code path is unreachable if we fix the mismatch above.
-    # The fix: don't assert cell count == column count. Instead iterate all cells,
-    # and for each, check if it corresponds to a score column or a summary column.
-
-    return {
-        "ensemble_name": ensemble_name,
-        "ensemble_location": ensemble_location,
-        "scores": scores,
-        "_subtotal_raw": None,
-        "_penalty_raw": None,
-        "_total_raw": None,
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -350,7 +270,7 @@ def parse_recap_table(
     except ParserError as e:
         raise ParserError(
             e.code,
-            str(e).split("\n")[2] if "\n" in str(e) else str(e),
+            e.message,
             {
                 "source_file": source_file,
                 "competition_name": competition["name"],
@@ -371,12 +291,14 @@ def parse_recap_table(
         raise ParserError(
             "NO_SCORING_TABLE",
             "Could not find inner scoring table",
-            {"source_file": source_file, "class_name_raw": class_name_raw, "table_index": table_index},
+            {
+                "source_file": source_file,
+                "class_name_raw": class_name_raw,
+                "table_index": table_index,
+            },
         )
 
-    tbody = scoring_table.find("tbody")
-    if not tbody:
-        raise ParserError("NO_TBODY", "Inner scoring table has no tbody", {})
+    tbody = scoring_table.find("tbody") or scoring_table
 
     # Extract round name
     round_div = scoring_table.find("div", class_="round-name")
@@ -392,7 +314,13 @@ def parse_recap_table(
         "table_index": table_index,
     }
 
-    _dbg(debug, f"[table] class_raw='{class_name_raw}' class_code='{class_code}' round_raw='{round_raw}' round={round_num}")
+    _dbg(
+        debug,
+        (
+            f"[table] class_raw='{class_name_raw}' class_code='{class_code}' "
+            f"round_raw='{round_raw}' round={round_num}"
+        ),
+    )
 
     # Separate header rows from performance rows
     header_rows: list[Tag] = []
@@ -455,7 +383,6 @@ def parse_recap_table(
     for row_idx, tr in enumerate(perf_rows):
         cells = tr.find_all(["td", "th"], recursive=False)
         all_score_cells = cells[n_identity:]
-        n_total_cells = len(all_score_cells)
         n_score_cols = len(columns)
 
         # Summary cells are at the end (subtotal, penalty, total)
@@ -465,7 +392,13 @@ def parse_recap_table(
         ensemble_name = cells[0].get_text(strip=True)
         ensemble_location = cells[1].get_text(strip=True) if n_identity >= 2 else None
 
-        _dbg(debug, f"[row] ensemble='{ensemble_name}' score_cells={len(score_cells)} summary_cells={len(summary_cells)}")
+        _dbg(
+            debug,
+            (
+                f"[row] ensemble='{ensemble_name}' score_cells={len(score_cells)} "
+                f"summary_cells={len(summary_cells)}"
+            ),
+        )
 
         scores = []
         for i, col_def in enumerate(columns):
@@ -510,7 +443,10 @@ def parse_recap_table(
         placement = total_val["rank"] if total_val else None
         ensemble_slug = slugify(ensemble_name)
         round_key = str(round_num) if round_num is not None else "null"
-        perf_key = f"{performance_date}|{competition['slug']}|{class_code}|{round_key}|{ensemble_slug}"
+        perf_key = (
+            f"{performance_date}|{competition['slug']}|{class_code}|{round_key}|"
+            f"{ensemble_slug}"
+        )
         perf_hash = "sha256:" + hashlib.sha256(perf_key.encode()).hexdigest()
 
         perf = {
@@ -531,7 +467,10 @@ def parse_recap_table(
             "placement": placement,
             "scores": scores,
         }
-        _dbg(debug, f"[row] => total={total_val['score'] if total_val else 'n/a'} placement={placement}")
+        _dbg(
+            debug,
+            f"[row] => total={total_val['score'] if total_val else 'n/a'} placement={placement}",
+        )
         performances.append(perf)
 
     return performances
