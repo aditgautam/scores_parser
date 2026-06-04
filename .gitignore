@@ -1,0 +1,19 @@
+data/
+.claude/
+*.log
+
+# Internal development notes / AI-assisted planning docs.
+ERRORS.md
+docs/PRD.md
+docs/LEGACY_COMPATIBILITY.md
+
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+.venv/
+.python-version
+.DS_Store
