@@ -85,3 +85,92 @@ def parse_source_json(
     result = {"performances": parse_source(source, timeout=timeout, debug=debug)}
     indent = 2 if pretty else None
     return json.dumps(result, indent=indent, ensure_ascii=False)
+
+
+def read_batch_manifest(path: str | Path) -> list[dict[str, Any]]:
+    entries = []
+    for line_number, raw_line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#") or stripped.startswith("//"):
+            continue
+
+        if is_url(stripped):
+            entries.append(
+                {
+                    "source": stripped,
+                    "line": line_number,
+                    "valid": True,
+                }
+            )
+        else:
+            entries.append(
+                {
+                    "source": stripped,
+                    "line": line_number,
+                    "valid": False,
+                    "status": "invalid",
+                    "error": f"Invalid URL on line {line_number}: {stripped}",
+                }
+            )
+    return entries
+
+
+def parse_batch_manifest(
+    path: str | Path,
+    *,
+    timeout: int = DEFAULT_TIMEOUT_SECONDS,
+    debug: bool = False,
+) -> dict[str, Any]:
+    entries = read_batch_manifest(path)
+    performances = []
+    sources = []
+
+    for entry in entries:
+        source = entry["source"]
+        if not entry["valid"]:
+            sources.append(
+                {
+                    "source": source,
+                    "line": entry["line"],
+                    "status": "invalid",
+                    "error": entry["error"],
+                }
+            )
+            continue
+
+        try:
+            parsed = parse_source(source, timeout=timeout, debug=debug)
+        except ParserError as exc:
+            sources.append(
+                {
+                    "source": source,
+                    "line": entry["line"],
+                    "status": "error",
+                    "error": exc.message,
+                }
+            )
+            continue
+
+        performances.extend(parsed)
+        sources.append(
+            {
+                "source": source,
+                "line": entry["line"],
+                "status": "parsed",
+                "performance_count": len(parsed),
+            }
+        )
+
+    return {"performances": performances, "sources": sources}
+
+
+def parse_batch_manifest_json(
+    path: str | Path,
+    *,
+    timeout: int = DEFAULT_TIMEOUT_SECONDS,
+    debug: bool = False,
+    pretty: bool = False,
+) -> str:
+    result = parse_batch_manifest(path, timeout=timeout, debug=debug)
+    indent = 2 if pretty else None
+    return json.dumps(result, indent=indent, ensure_ascii=False)

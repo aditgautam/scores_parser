@@ -44,6 +44,7 @@ _SUBCAPTION_MAP = {
     "ful": "fulfillment",
     "*tot": "total",
     "tot": "total",
+    "total": "total",
     "pen": "penalty",
 }
 
@@ -61,7 +62,7 @@ def normalize_class(raw: str, context: dict | None = None) -> str:
 
 
 def normalize_caption(raw: str, context: dict | None = None) -> str:
-    key = raw.strip().lower()
+    key = raw.strip().lower().rstrip("†").strip()
     if key not in _CAPTION_MAP:
         raise ParserError(
             "UNKNOWN_CAPTION",
@@ -72,7 +73,7 @@ def normalize_caption(raw: str, context: dict | None = None) -> str:
 
 
 def normalize_subcaption(raw: str, context: dict | None = None) -> str:
-    key = raw.strip().lower()
+    key = raw.strip().lower().rstrip("†").strip()
     if key not in _SUBCAPTION_MAP:
         raise ParserError(
             "UNKNOWN_SUBCAPTION",

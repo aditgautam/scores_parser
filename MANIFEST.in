@@ -1,0 +1,5 @@
+prune data
+prune docs
+prune tests
+prune tmp
+exclude ERRORS.md

@@ -1,4 +1,5 @@
 import hashlib
+import json
 import sys
 from typing import Any
 
@@ -19,6 +20,11 @@ from .normalize import (
 def _dbg(debug: bool, msg: str) -> None:
     if debug:
         print(msg, file=sys.stderr)
+
+
+def _sha256_json(value: Any) -> str:
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(payload.encode()).hexdigest()
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +178,7 @@ def _expand_headers(
             continue
 
         # detect summary columns (subtotal, penalty, total) — they span all 3 rows
-        caption_clean = caption_raw.strip().rstrip().lower()
+        caption_clean = caption_raw.strip().lower().rstrip("†").strip()
         if caption_clean in summary_captions:
             # these are top-level summary columns, not score columns
             continue
@@ -447,11 +453,12 @@ def parse_recap_table(
             f"{performance_date}|{competition['slug']}|{class_code}|{round_key}|"
             f"{ensemble_slug}"
         )
-        perf_hash = "sha256:" + hashlib.sha256(perf_key.encode()).hexdigest()
+        identity_hash = "sha256:" + hashlib.sha256(perf_key.encode()).hexdigest()
 
         perf = {
             "performance_key": perf_key,
-            "performance_hash": perf_hash,
+            "performance_hash": identity_hash,
+            "identity_hash": identity_hash,
             "ensemble_name": ensemble_name,
             "ensemble_slug": ensemble_slug,
             "ensemble_location": ensemble_location,
@@ -467,6 +474,9 @@ def parse_recap_table(
             "placement": placement,
             "scores": scores,
         }
+        perf["content_hash"] = _sha256_json(
+            {k: v for k, v in perf.items() if k not in {"performance_hash", "identity_hash"}}
+        )
         _dbg(
             debug,
             f"[row] => total={total_val['score'] if total_val else 'n/a'} placement={placement}",
@@ -497,9 +507,21 @@ def parse_document(html: str, source_file: str = "<unknown>", debug: bool = Fals
         name_div = event_tbl.find("div", style=lambda s: s and "font-size: 18px" in s)
         comp_name = name_div.get_text(strip=True) if name_div else ""
         info_divs = event_tbl.find_all("div", style=lambda s: s and "font-size: 12px" in s)
-        location = info_divs[0].get_text(strip=True) if info_divs else ""
-        date_raw = info_divs[1].get_text(strip=True) if len(info_divs) > 1 else ""
-        performance_date = parse_date(date_raw) if date_raw else ""
+        if len(info_divs) >= 2:
+            location = info_divs[0].get_text(strip=True)
+            date_raw = info_divs[1].get_text(strip=True)
+            performance_date = parse_date(date_raw) if date_raw else ""
+        elif len(info_divs) == 1:
+            text = info_divs[0].get_text(strip=True)
+            try:
+                performance_date = parse_date(text)
+                location = ""
+            except Exception:
+                location = text
+                performance_date = ""
+        else:
+            location = ""
+            performance_date = ""
         comp_slug = slugify(comp_name)
 
         competition = {
