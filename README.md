@@ -8,22 +8,22 @@ ranks, penalties, totals, and placements.
 
 ## Usage
 
-Install or sync the project with `uv`:
+Install the tool with `uv`:
 
 ```bash
-uv sync
+uv add "git+https://github.com/aditgautam/cs-parse.git"
 ```
 
 Check the installed CLI version:
 
 ```bash
-uv run cs-parse --version
+cs-parse --version
 ```
 
 Parse a local HTML file and print compact JSON to stdout:
 
 ```bash
-uv run cs-parse data/raw/CompetitionSuite_2025_finals.html
+cs-parse data/raw/CompetitionSuite_2025_finals.html
 ```
 
 If `--out` is omitted, `cs-parse` prints JSON to stdout. This is useful for
@@ -32,7 +32,7 @@ shell pipelines and quick inspection.
 Parse a local HTML file and write formatted JSON to a file:
 
 ```bash
-uv run cs-parse data/raw/CompetitionSuite_2025_finals.html \
+cs-parse data/raw/CompetitionSuite_2025_finals.html \
   --pretty \
   --out parsed_2025_finals.json
 ```
@@ -40,7 +40,7 @@ uv run cs-parse data/raw/CompetitionSuite_2025_finals.html \
 Parse a CompetitionSuite recap URL:
 
 ```bash
-uv run cs-parse "https://recaps.competitionsuite.com/6e5d5acf-4079-403d-ac50-3f3687b10c0a.htm" \
+cs-parse "https://recaps.competitionsuite.com/6e5d5acf-4079-403d-ac50-3f3687b10c0a.htm" \
   --pretty \
   --out parsed_remote.json
 ```
@@ -48,7 +48,7 @@ uv run cs-parse "https://recaps.competitionsuite.com/6e5d5acf-4079-403d-ac50-3f3
 Parse a batch manifest of URLs:
 
 ```bash
-uv run cs-parse --batch season_urls.txt --pretty --out season_parsed.json
+cs-parse --batch season_urls.txt --pretty --out season_parsed.json
 ```
 
 Batch manifests are UTF-8 text files with one URL per line. Blank lines and
