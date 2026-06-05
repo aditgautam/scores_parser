@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Dict, List, Union
 from urllib import error, parse, request
 
 from .errors import ParserError
@@ -58,7 +58,7 @@ def fetch_html(url: str, timeout: int = DEFAULT_TIMEOUT_SECONDS) -> str:
         ) from exc
 
 
-def read_html_source(source: str | Path, timeout: int = DEFAULT_TIMEOUT_SECONDS) -> str:
+def read_html_source(source: Union[str, Path], timeout: int = DEFAULT_TIMEOUT_SECONDS) -> str:
     source_text = str(source)
     if is_url(source_text):
         return fetch_html(source_text, timeout=timeout)
@@ -66,17 +66,17 @@ def read_html_source(source: str | Path, timeout: int = DEFAULT_TIMEOUT_SECONDS)
 
 
 def parse_source(
-    source: str | Path,
+    source: Union[str, Path],
     *,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     debug: bool = False,
-) -> list[dict[str, Any]]:
+) -> List[Dict[str, Any]]:
     html = read_html_source(source, timeout=timeout)
     return parse_document(html, source_file=str(source), debug=debug)
 
 
 def parse_source_json(
-    source: str | Path,
+    source: Union[str, Path],
     *,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     debug: bool = False,
@@ -87,7 +87,7 @@ def parse_source_json(
     return json.dumps(result, indent=indent, ensure_ascii=False)
 
 
-def read_batch_manifest(path: str | Path) -> list[dict[str, Any]]:
+def read_batch_manifest(path: Union[str, Path]) -> List[Dict[str, Any]]:
     entries = []
     for line_number, raw_line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         stripped = raw_line.strip()
@@ -116,11 +116,11 @@ def read_batch_manifest(path: str | Path) -> list[dict[str, Any]]:
 
 
 def parse_batch_manifest(
-    path: str | Path,
+    path: Union[str, Path],
     *,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     debug: bool = False,
-) -> dict[str, Any]:
+) -> Dict[str, Any]:
     entries = read_batch_manifest(path)
     performances = []
     sources = []
@@ -165,7 +165,7 @@ def parse_batch_manifest(
 
 
 def parse_batch_manifest_json(
-    path: str | Path,
+    path: Union[str, Path],
     *,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     debug: bool = False,

@@ -2,6 +2,7 @@ import hashlib
 import json
 import sys
 from typing import Any
+from typing import Dict, List, Optional
 
 import bs4
 from bs4 import BeautifulSoup, Tag
@@ -31,7 +32,7 @@ def _sha256_json(value: Any) -> str:
 # Score cell
 # ---------------------------------------------------------------------------
 
-def parse_score_cell(td: Tag, debug: bool = False) -> dict | None:
+def parse_score_cell(td: Tag, debug: bool = False) -> Optional[dict]:
     """Return {score, rank} from a td containing a nested scoreTable, or None."""
     score_tbl = td.find("table", class_="scoreTable")
     if not score_tbl:
@@ -49,7 +50,7 @@ def parse_score_cell(td: Tag, debug: bool = False) -> dict | None:
     score = float(raw_score) if raw_score else None
     rank = int(raw_rank) if raw_rank else None
 
-    result: dict[str, Any] = {"score": score, "rank": rank}
+    result: Dict[str, Any] = {"score": score, "rank": rank}
     if debug:
         result["debug"] = {"score_raw": raw_score, "rank_raw": raw_rank}
     return result
@@ -60,11 +61,11 @@ def parse_score_cell(td: Tag, debug: bool = False) -> dict | None:
 # ---------------------------------------------------------------------------
 
 def _expand_headers(
-    header_rows: list[Tag],
+    header_rows: List[Tag],
     context: dict,
     n_identity: int = 2,
     debug: bool = False,
-) -> list[dict]:
+) -> List[dict]:
     """
     Expand 3 header rows with rowspan/colspan into a flat list of column dicts.
     Each column: {index, caption, caption_raw, subcaption, subcaption_raw, role, judge, judge_slot}
@@ -78,9 +79,9 @@ def _expand_headers(
 
     # Build a 3-row grid.  grid[row][col] = raw cell text or sentinel
     max_cols = 40  # generous upper bound
-    grid: list[list[str | None]] = [[None] * max_cols for _ in range(3)]
+    grid: List[List[Optional[str]]] = [[None] * max_cols for _ in range(3)]
     # track which cells are identity (skip) vs score columns
-    cell_type: list[list[str]] = [[""] * max_cols for _ in range(3)]
+    cell_type: List[List[str]] = [[""] * max_cols for _ in range(3)]
 
     def next_free(row: int, col: int) -> int:
         while grid[row][col] is not None:
@@ -155,7 +156,7 @@ def _expand_headers(
     _dbg(debug, f"[headers] raw grid width={width}")
 
     # Now build column schema — skip identity cols (first 2) and subtotal/total (rowspan=3)
-    columns: list[dict] = []
+    columns: List[dict] = []
     score_col_idx = 0
 
     # collect subtotal/penalty/total positions from row 0 (they have rowspan=3)
@@ -257,7 +258,7 @@ def parse_recap_table(
     source_file: str,
     table_index: int,
     debug: bool = False,
-) -> list[dict]:
+) -> List[dict]:
     """Parse one recap table (outer wrapper) into a list of performance dicts."""
 
     class_label_tr = outer_table.find("tr", class_="header-division-name")
@@ -329,9 +330,9 @@ def parse_recap_table(
     )
 
     # Separate header rows from performance rows
-    header_rows: list[Tag] = []
-    perf_rows: list[Tag] = []
-    summary_rows: list[Tag] = []
+    header_rows: List[Tag] = []
+    perf_rows: List[Tag] = []
+    summary_rows: List[Tag] = []
 
     tbody_children = list(tbody.children)
     has_boundary_comments = any(
@@ -412,7 +413,7 @@ def parse_recap_table(
             parsed = parse_score_cell(td, debug=debug)
             if parsed is None:
                 continue
-            entry: dict[str, Any] = {
+            entry: Dict[str, Any] = {
                 "caption": col_def["caption"],
                 "subcaption": col_def["subcaption"],
                 "role": col_def["role"],
@@ -490,7 +491,7 @@ def parse_recap_table(
 # Document parser
 # ---------------------------------------------------------------------------
 
-def parse_document(html: str, source_file: str = "<unknown>", debug: bool = False) -> list[dict]:
+def parse_document(html: str, source_file: str = "<unknown>", debug: bool = False) -> List[dict]:
     soup = BeautifulSoup(html, "lxml")
     sections = soup.find_all("div", style=lambda s: s and "margin-top: 30px" in s)
     _dbg(debug, f"[document] found sections={len(sections)}")

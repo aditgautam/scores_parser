@@ -1,5 +1,8 @@
+from typing import Optional
+
+
 class ParserError(Exception):
-    def __init__(self, code: str, message: str, context: dict | None = None):
+    def __init__(self, code: str, message: str, context: Optional[dict] = None):
         self.code = code
         self.message = message
         self.context = context or {}

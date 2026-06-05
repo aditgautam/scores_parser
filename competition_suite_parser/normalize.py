@@ -1,4 +1,5 @@
 import re
+from typing import Optional, Tuple
 
 from dateutil import parser as dateutil_parser
 
@@ -49,7 +50,7 @@ _SUBCAPTION_MAP = {
 }
 
 
-def normalize_class(raw: str, context: dict | None = None) -> str:
+def normalize_class(raw: str, context: Optional[dict] = None) -> str:
     # strip round suffix like " - Round 1"
     cleaned = re.sub(r"\s*-\s*round\s*\d+\s*$", "", raw, flags=re.IGNORECASE).strip().lower()
     if cleaned not in _CLASS_MAP:
@@ -61,7 +62,7 @@ def normalize_class(raw: str, context: dict | None = None) -> str:
     return _CLASS_MAP[cleaned]
 
 
-def normalize_caption(raw: str, context: dict | None = None) -> str:
+def normalize_caption(raw: str, context: Optional[dict] = None) -> str:
     key = raw.strip().lower().rstrip("†").strip()
     if key not in _CAPTION_MAP:
         raise ParserError(
@@ -72,7 +73,7 @@ def normalize_caption(raw: str, context: dict | None = None) -> str:
     return _CAPTION_MAP[key]
 
 
-def normalize_subcaption(raw: str, context: dict | None = None) -> str:
+def normalize_subcaption(raw: str, context: Optional[dict] = None) -> str:
     key = raw.strip().lower().rstrip("†").strip()
     if key not in _SUBCAPTION_MAP:
         raise ParserError(
@@ -83,7 +84,7 @@ def normalize_subcaption(raw: str, context: dict | None = None) -> str:
     return _SUBCAPTION_MAP[key]
 
 
-def normalize_round(raw: str | None) -> tuple[str | None, int | None]:
+def normalize_round(raw: Optional[str]) -> Tuple[Optional[str], Optional[int]]:
     if not raw or not raw.strip() or raw.strip() == "\xa0":
         return None, None
     text = raw.strip()
