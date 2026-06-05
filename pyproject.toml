@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "scores-parser"
+name = "cs-parse"
 version = "1.0.1"
 description = "CompetitionSuite recap HTML parser"
 requires-python = ">=3.12"
